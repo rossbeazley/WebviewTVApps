@@ -1,22 +1,11 @@
 package uk.co.rossbeazley.webviewtvapps
 
 import android.net.http.SslError
+import android.view.KeyEvent
 import android.webkit.*
 import java.net.URL
 
 class SecuregateWebClient : WebViewClient() {
-
-    override fun onPageFinished(view: WebView, url: String) {
-
-        val polyfill = view.context.assets
-            .open("all_your_base.js")
-            .bufferedReader()
-            .use { it.readText() }
-
-        view.evaluateJavascript(polyfill) {}
-
-    }
-
 
     override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
         if (request != null) {
