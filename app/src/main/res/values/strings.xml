@@ -1,5 +1,8 @@
 <resources>
-    <string name="app_name">WebviewTVApps</string>
+    <string name="app_name">iPlayer</string>
+    <string name="bbc_one">BBC One</string>
+    <string name="bbc_one_north_west">BBC One North West</string>
+    <string name="bbc_one_scotland">BBC One Scotland</string>
     <string name="browse_title">Videos by Your Company</string>
     <string name="related_movies">Related Videos</string>
     <string name="grid_view">Grid View</string>

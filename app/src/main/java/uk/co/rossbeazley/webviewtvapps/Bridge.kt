@@ -1,23 +1,17 @@
 package uk.co.rossbeazley.webviewtvapps
 
-import android.graphics.Canvas
-import android.graphics.Color
-import android.graphics.PorterDuff
-import android.net.Uri
 import android.os.Handler
-import android.view.Surface
 import android.view.SurfaceView
 import android.view.View
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
-import com.google.android.exoplayer2.ExoPlaybackException
 import com.google.android.exoplayer2.ExoPlayer
 import com.google.android.exoplayer2.MediaItem
 import com.google.android.exoplayer2.PlaybackException
 import com.google.android.exoplayer2.Player
 import com.google.android.exoplayer2.Player.DISCONTINUITY_REASON_SEEK
 import com.google.android.exoplayer2.SimpleExoPlayer
-import com.google.android.exoplayer2.analytics.AnalyticsListener
+import com.google.android.exoplayer2.Timeline
 import com.google.android.exoplayer2.source.hls.HlsMediaSource
 import com.google.android.exoplayer2.upstream.DefaultDataSourceFactory
 import com.google.android.exoplayer2.util.Util
@@ -102,6 +96,18 @@ class Bridge(val webview: WebView, val surfaceView: SurfaceView) : Player.Listen
         exoplayer.playWhenReady = false
     }
 
+    val timelineWindow : Timeline.Window = Timeline.Window()
+
+    override fun onTimelineChanged(timeline: Timeline, reason: Int) {
+        timeline.getWindow(0, timelineWindow)
+    }
+
+    @JavascriptInterface
+    fun getSeekable(): Array<Float> {
+        val windowStart = timelineWindow.windowStartTimeMs.millisToSecondsFloat()
+        val windowEnd = (exoplayer.duration + timelineWindow.windowStartTimeMs).millisToSecondsFloat()
+        return arrayOf(windowStart, windowEnd)
+    }
 
     @JavascriptInterface
     fun getDuration() = exoplayer.duration.millisToSecondsFloat()

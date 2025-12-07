@@ -8,49 +8,69 @@ import android.graphics.Bitmap.createBitmap
 import android.graphics.Color
 import android.os.Bundle
 import android.view.KeyEvent
-import android.view.KeyEvent.ACTION_DOWN
-import android.view.KeyEvent.ACTION_UP
-import android.view.KeyEvent.KEYCODE_BACK
 import android.view.SurfaceView
 import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.webkit.*
 
 
-class MainActivity : Activity() {
 
-    lateinit var webview : WebView
-    lateinit var bridge : Bridge
+open class MainActivity : Activity() {
+
+    lateinit var webview: WebView
+    lateinit var bridge: Bridge
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val i = intent
         webview = WebView(this).apply {
             settings.apply {
-                userAgentString="smarttv_AFTS_Build_565189620_Chromium_34.0.1847.114"
-                javaScriptEnabled=true
-                domStorageEnabled=true
+                userAgentString = "smarttv_AFTS_Build_565189620_Chromium_34.0.1847.114"
+                javaScriptEnabled = true
+                domStorageEnabled = true
                 mediaPlaybackRequiresUserGesture = false
                 webViewClient = SecuregateWebClient()
 
                 webChromeClient = object : WebChromeClient() {
                     override fun onCloseWindow(window: WebView?) = this@MainActivity.finish()
 
-                    override fun getDefaultVideoPoster() : Bitmap = createBitmap(100, 100, ARGB_8888)
-                                                                        .apply { eraseColor(Color.TRANSPARENT) }
+                    override fun getDefaultVideoPoster(): Bitmap = createBitmap(100, 100, ARGB_8888)
+                        .apply { eraseColor(Color.TRANSPARENT) }
                 }
             }
             setBackgroundColor(Color.TRANSPARENT)
             setInitialScale(150)
-            loadUrl("https://www.live.bbctvapps.co.uk/tap/iplayer/?origin=portal")
+            loadUrl(launchUrl())
             onResume()
             resumeTimers()
         }
         val surfaceView = SurfaceView(this)
-        addContentView(surfaceView,ViewGroup.LayoutParams(MATCH_PARENT,MATCH_PARENT))
-        addContentView(webview, ViewGroup.LayoutParams(MATCH_PARENT,MATCH_PARENT))
+        addContentView(surfaceView, ViewGroup.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        addContentView(webview, ViewGroup.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         bridge = Bridge(webview, surfaceView)
     }
+
+    open fun launchUrl(): String {
+        val className = intent.component?.className ?: ""
+        return when(className) {
+            "Scotland" -> bbcOneScorlandLaunchUrl()
+            "NorthWest" -> bbcOneNorthWestLaunchUrl()
+            else -> iPlayerHome()
+        }
+    }
+
+
+    private val BASE_URL = "https://www.live.bbctvapps.co.uk/tap"
+    private val LIVE_TV_BASE_URL = "telly/iplayer/playback/%s?position=live#TVLicenceContinue"
+    private fun iPlayerHome(): String = "$BASE_URL/iplayer/?origin=portal"
+
+    fun bbcOneScorlandLaunchUrl(): String =
+        "$BASE_URL/${LIVE_TV_BASE_URL.format("bbc_one_scotland")}"
+
+    fun bbcOneNorthWestLaunchUrl(): String =
+        "$BASE_URL/telly/iplayer/playback/bbc_one_north_west?position=live#TVLicenceContinue"
+
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val keyEvent = when (event.keyCode) {

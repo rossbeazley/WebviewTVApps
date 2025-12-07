@@ -28,6 +28,24 @@
             get: function()   { return exobridge.getDuration();  }
         });
 
+        Object.defineProperty(elementPrototype,'seekable', {
+            configurable: true,
+            get: function()   {
+//                const ranges = exobridge.getSeekable();
+//                const result = {
+//                  length: 1,
+//                 start : function() {
+//                   return ranges[0];
+//                 },
+//                  end : function() {
+//                   return ranges[1];
+//                  }
+//                };
+//                return result;
+                return exobridge.getSeekable();
+            }
+        });
+
 
 
         Object.defineProperty(elementPrototype,'currentTime', {

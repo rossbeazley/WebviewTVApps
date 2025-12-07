@@ -3,8 +3,6 @@
     xmlns:tools="http://schemas.android.com/tools"
     package="uk.co.rossbeazley.webviewtvapps">
 
-
-
     <application
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
@@ -17,14 +15,51 @@
             android:exported="true"
             android:icon="@drawable/app_icon_your_company"
             android:label="@string/app_name"
-            android:logo="@drawable/app_icon_your_company"
-            android:screenOrientation="landscape">
+            android:logo="@drawable/app_icon_your_company">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
-
+                <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity android:name=".BBCOneActivity"
+            android:banner="@drawable/app_icon_your_company"
+            android:exported="true"
+            android:enabled="true"
+            android:icon="@drawable/app_icon_your_company"
+            android:label="@string/bbc_one"
+            android:logo="@drawable/app_icon_your_company">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <activity-alias android:name="Scotland"
+            android:banner="@drawable/lvt"
+            android:exported="true"
+            android:enabled="true"
+            android:icon="@drawable/lvt"
+            android:label="@string/bbc_one_scotland"
+            android:logo="@drawable/lvt"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name="NorthWest"
+            android:banner="@drawable/lvt"
+            android:exported="true"
+            android:enabled="true"
+            android:icon="@drawable/lvt"
+            android:label="@string/bbc_one_north_west"
+            android:logo="@drawable/lvt"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
     </application>
 
     <uses-feature android:name="android.software.leanback" android:required="true" />
