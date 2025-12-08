@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">BBC One</string>
+    <string name="launch_url">https://www.live.bbctvapps.co.uk/tap/telly/iplayer/playback/bbc_one_scotland?position=live#TVLicenceContinue</string>
+</resources>

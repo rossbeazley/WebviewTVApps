@@ -25,6 +25,17 @@ android {
     compileOptions {
         targetCompatibility JavaVersion.VERSION_21
     }
+    flavorDimensions 'start'
+    productFlavors {
+        iplayer_home_app {
+            dimension 'start'
+            applicationIdSuffix '.home'
+        }
+        bbc_one_scotland_app {
+            dimension 'start'
+            applicationIdSuffix '.bbc_one_scotland'
+        }
+    }
 
 }
 

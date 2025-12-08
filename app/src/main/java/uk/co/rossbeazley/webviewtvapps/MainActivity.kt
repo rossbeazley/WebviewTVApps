@@ -13,8 +13,6 @@ import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.webkit.*
 
-
-
 open class MainActivity : Activity() {
 
     lateinit var webview: WebView
@@ -41,7 +39,7 @@ open class MainActivity : Activity() {
             }
             setBackgroundColor(Color.TRANSPARENT)
             setInitialScale(150)
-            loadUrl(launchUrl())
+            loadUrl(context.getString(R.string.launch_url))
             onResume()
             resumeTimers()
         }
@@ -51,30 +49,13 @@ open class MainActivity : Activity() {
         bridge = Bridge(webview, surfaceView)
     }
 
-    open fun launchUrl(): String {
-        val className = intent.component?.className ?: ""
-        return when(className) {
-            "Scotland" -> bbcOneScorlandLaunchUrl()
-            "NorthWest" -> bbcOneNorthWestLaunchUrl()
-            else -> iPlayerHome()
-        }
-    }
-
-
-    private val BASE_URL = "https://www.live.bbctvapps.co.uk/tap"
-    private val LIVE_TV_BASE_URL = "telly/iplayer/playback/%s?position=live#TVLicenceContinue"
-    private fun iPlayerHome(): String = "$BASE_URL/iplayer/?origin=portal"
-
-    fun bbcOneScorlandLaunchUrl(): String =
-        "$BASE_URL/${LIVE_TV_BASE_URL.format("bbc_one_scotland")}"
-
     fun bbcOneNorthWestLaunchUrl(): String =
-        "$BASE_URL/telly/iplayer/playback/bbc_one_north_west?position=live#TVLicenceContinue"
+        "https://www.live.bbctvapps.co.uk/tap/telly/iplayer/playback/bbc_one_north_west?position=live#TVLicenceContinue"
 
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val keyEvent = when (event.keyCode) {
-            event.keyCode -> convertToNavigateBack(event)
+            KeyEvent.KEYCODE_BACK -> convertToNavigateBack(event)
             else -> event
         }
         return webview.dispatchKeyEvent(keyEvent)
