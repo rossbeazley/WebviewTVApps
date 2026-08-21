@@ -12,7 +12,8 @@
         <activity
             android:name=".MainActivity"
             android:banner="@drawable/launcher"
-            android:exported="true">
+            android:exported="true"
+            android:launchMode="singleTask">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.DEFAULT" />

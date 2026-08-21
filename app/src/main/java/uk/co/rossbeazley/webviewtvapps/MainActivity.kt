@@ -49,6 +49,17 @@ open class MainActivity : Activity() {
         bridge = Bridge(webview, surfaceView)
     }
 
+    override fun onPause() {
+        super.onPause()
+        webview.onPause()
+        if (::bridge.isInitialized) bridge.pause()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        webview.onResume()
+    }
+
     fun bbcOneNorthWestLaunchUrl(): String =
         "https://www.live.bbctvapps.co.uk/tap/telly/iplayer/playback/bbc_one_north_west?position=live#TVLicenceContinue"
 

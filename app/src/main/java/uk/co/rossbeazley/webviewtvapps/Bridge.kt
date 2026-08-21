@@ -1,5 +1,6 @@
 package uk.co.rossbeazley.webviewtvapps
 
+import android.app.Activity
 import android.os.Handler
 import android.view.SurfaceView
 import android.view.View
@@ -143,6 +144,14 @@ class Bridge(val webview: WebView, val surfaceView: SurfaceView) : Player.Listen
          videoElementEvent("seeked")
          isSeeking = false
      }
+    }
+
+    @JavascriptInterface
+    fun closeApp() {
+        handler.post {
+            tearDownExoplayer()
+            (webview.context as? Activity)?.finishAffinity()
+        }
     }
 
     @JavascriptInterface

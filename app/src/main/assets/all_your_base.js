@@ -84,6 +84,8 @@
     ownIt(document.createElement('video'));
     ownIt(document.createElement('source'));
 
+    window.close = function() { exobridge.closeApp(); }
+
     if(!window.VideoDomBridge) {
         window.VideoDomBridge = {
             raiseEvent : function(event) {
