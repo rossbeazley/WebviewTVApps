@@ -10,6 +10,7 @@ import android.os.Bundle
 import android.view.KeyEvent
 import android.view.SurfaceView
 import android.view.ViewGroup
+import android.view.ViewGroup.LayoutParams
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.webkit.*
 
@@ -44,9 +45,12 @@ open class MainActivity : Activity() {
             resumeTimers()
         }
         val surfaceView = SurfaceView(this)
-        addContentView(surfaceView, ViewGroup.LayoutParams(MATCH_PARENT, MATCH_PARENT))
-        addContentView(webview, ViewGroup.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        addContentView(surfaceView, LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        addContentView(webview, LayoutParams(MATCH_PARENT, MATCH_PARENT))
         bridge = Bridge(webview, surfaceView)
+        ClockView(this)
+                .also { addContentView(it, LayoutParams(MATCH_PARENT, MATCH_PARENT)) }
+                .also { BehindLiveClockPresenter(bridge, it) }
     }
 
     override fun onPause() {
