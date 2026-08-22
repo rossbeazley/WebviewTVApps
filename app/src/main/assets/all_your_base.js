@@ -25,24 +25,27 @@
 
         Object.defineProperty(elementPrototype,'duration', {
             configurable: true,
-            get: function()   { return exobridge.getDuration();  }
+            get: function()   {
+                const d = exobridge.getDuration();
+                return d > 1e30 ? Infinity : d;
+            }
         });
 
         Object.defineProperty(elementPrototype,'seekable', {
             configurable: true,
             get: function()   {
-//                const ranges = exobridge.getSeekable();
-//                const result = {
-//                  length: 1,
-//                 start : function() {
-//                   return ranges[0];
-//                 },
-//                  end : function() {
-//                   return ranges[1];
-//                  }
-//                };
-//                return result;
-                return exobridge.getSeekable();
+                const ranges = JSON.parse(exobridge.getSeekable());
+                return {
+                    length: 1,
+                    0: ranges[0],
+                    1: ranges[1],
+                    start : function(i) {
+                        return ranges[i || 0];
+                    },
+                    end : function(i) {
+                        return ranges[(i || 0) + 1];
+                    }
+                };
             }
         });
 

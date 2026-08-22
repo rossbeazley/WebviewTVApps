@@ -6,6 +6,7 @@ import android.view.SurfaceView
 import android.view.View
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
+import com.google.android.exoplayer2.C
 import com.google.android.exoplayer2.ExoPlayer
 import com.google.android.exoplayer2.MediaItem
 import com.google.android.exoplayer2.PlaybackException
@@ -51,6 +52,7 @@ class Bridge(val webview: WebView, val surfaceView: SurfaceView) : Player.Listen
         if(src.isEmpty()) return
         isEnded = false
         mediaError = null
+        loadWindowStartMs = C.TIME_UNSET
         videoElementEvent("loadstart")
         prepareExoplayerWith(src)
         maybeSendTimeUpdates()
@@ -99,22 +101,36 @@ class Bridge(val webview: WebView, val surfaceView: SurfaceView) : Player.Listen
 
     val timelineWindow : Timeline.Window = Timeline.Window()
 
+    private var loadWindowStartMs: Long = C.TIME_UNSET
+
     override fun onTimelineChanged(timeline: Timeline, reason: Int) {
         timeline.getWindow(0, timelineWindow)
+        if(loadWindowStartMs == C.TIME_UNSET && timelineWindow.windowStartTimeMs != C.TIME_UNSET) {
+            loadWindowStartMs = timelineWindow.windowStartTimeMs
+        }
+    }
+
+    private fun windowSlideMs() : Long =
+        if(timelineWindow.windowStartTimeMs != C.TIME_UNSET && loadWindowStartMs != C.TIME_UNSET) {
+            timelineWindow.windowStartTimeMs - loadWindowStartMs
+        } else 0L
+
+    private fun isLiveStream() = timelineWindow.windowStartTimeMs != C.TIME_UNSET
+
+    @JavascriptInterface
+    fun getSeekable(): String {
+        val slide = windowSlideMs()
+        val safeDuration = if(exoplayer.duration == C.TIME_UNSET) 0L else exoplayer.duration
+        val rangeStart = slide.millisToSecondsFloat()
+        val rangeEnd = (safeDuration + slide).millisToSecondsFloat()
+        return "[$rangeStart,$rangeEnd]"
     }
 
     @JavascriptInterface
-    fun getSeekable(): Array<Float> {
-        val windowStart = timelineWindow.windowStartTimeMs.millisToSecondsFloat()
-        val windowEnd = (exoplayer.duration + timelineWindow.windowStartTimeMs).millisToSecondsFloat()
-        return arrayOf(windowStart, windowEnd)
-    }
+    fun getDuration() : Float = if(isLiveStream()) Float.MAX_VALUE else exoplayer.duration.millisToSecondsFloat()
 
     @JavascriptInterface
-    fun getDuration() = exoplayer.duration.millisToSecondsFloat()
-
-    @JavascriptInterface
-    fun getCurrentTime() = exoplayer.currentPosition.millisToSecondsFloat()
+    fun getCurrentTime() = (exoplayer.currentPosition + windowSlideMs()).millisToSecondsFloat()
 
     fun maybeSendTimeUpdates() {
         when (exoplayer.playbackState) {
@@ -127,7 +143,7 @@ class Bridge(val webview: WebView, val surfaceView: SurfaceView) : Player.Listen
     fun setCurrentTime(seconds : Float) {
         videoElementEvent("seeking")
         isSeeking=true
-        val millis = seconds * 1000.0f
+        val millis = (seconds * 1000.0f - windowSlideMs()).coerceAtLeast(0f)
         exoplayer.seekTo(millis.toLong())
     }
 
@@ -165,6 +181,7 @@ class Bridge(val webview: WebView, val surfaceView: SurfaceView) : Player.Listen
 
         }
         this.src = ""
+        loadWindowStartMs = C.TIME_UNSET
     }
 
     @Deprecated("Deprecated in Java")
