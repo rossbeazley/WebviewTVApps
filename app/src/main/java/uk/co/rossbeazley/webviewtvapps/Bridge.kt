@@ -19,6 +19,8 @@ import com.google.android.exoplayer2.upstream.DefaultDataSourceFactory
 import com.google.android.exoplayer2.util.Util
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import java.util.Calendar
+import java.util.TimeZone
 
 
 class Bridge(val webview: WebView, val surfaceView: SurfaceView) : Player.Listener, ClockStateSource {
@@ -116,7 +118,7 @@ class Bridge(val webview: WebView, val surfaceView: SurfaceView) : Player.Listen
             timelineWindow.windowStartTimeMs - loadWindowStartMs
         } else 0L
 
-    private fun isLiveStream() = timelineWindow.windowStartTimeMs != C.TIME_UNSET
+    private fun isVodStream() = timelineWindow.windowStartTimeMs == C.TIME_UNSET
 
     @JavascriptInterface
     fun getSeekable(): String {
@@ -128,7 +130,7 @@ class Bridge(val webview: WebView, val surfaceView: SurfaceView) : Player.Listen
     }
 
     @JavascriptInterface
-    fun getDuration() : Float = if(isLiveStream()) Float.MAX_VALUE else exoplayer.duration.millisToSecondsFloat()
+    fun getDuration() : Float = if(isVodStream()) exoplayer.duration.millisToSecondsFloat() else Float.MAX_VALUE
 
     @JavascriptInterface
     fun getCurrentTime() = (exoplayer.currentPosition + windowSlideMs()).millisToSecondsFloat()
@@ -144,11 +146,20 @@ class Bridge(val webview: WebView, val surfaceView: SurfaceView) : Player.Listen
     private val _clockState = MutableStateFlow(ClockEvent(false))
     override val clockState: StateFlow<ClockEvent> get() = _clockState
 
-    private fun computeClockEvent(): ClockEvent {
-        if(exoplayer.playbackState != Player.STATE_READY) return ClockEvent(false)
-        if(!isLiveStream()) return ClockEvent(false)
-        val behindLiveMs = exoplayer.duration - exoplayer.currentPosition
-        return ClockEvent(behindLiveMs > BEHIND_LIVE_THRESHOLD_MS)
+    private fun computeClockEvent(): ClockEvent = when {
+        exoplayer.isNotReady() -> ClockEvent(false)
+        isVodStream() -> ClockEvent(false)
+        outwithClockWindow() -> ClockEvent(false)
+        else -> {
+            val behindLiveMs = exoplayer.duration - exoplayer.currentPosition
+            ClockEvent(behindLiveMs > BEHIND_LIVE_THRESHOLD_MS)
+        }
+    }
+
+    private fun outwithClockWindow(): Boolean {
+        val now = Calendar.getInstance(CLOCK_WINDOW_TIMEZONE)
+        val minuteOfDay = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE)
+        return minuteOfDay < CLOCK_WINDOW_START_MINUTES || minuteOfDay >= CLOCK_WINDOW_END_MINUTES
     }
 
     @JavascriptInterface
@@ -233,9 +244,14 @@ class Bridge(val webview: WebView, val surfaceView: SurfaceView) : Player.Listen
 
     companion object {
         const val BEHIND_LIVE_THRESHOLD_MS = 60_000L
+        val CLOCK_WINDOW_TIMEZONE = TimeZone.getTimeZone("Europe/London")
+        const val CLOCK_WINDOW_START_MINUTES = 5 * 60
+        const val CLOCK_WINDOW_END_MINUTES = 10 * 60 + 30
     }
 }
 
 fun Long.millisToSecondsFloat() : Float {
     return this.toFloat() / 1000.0f
 }
+
+private fun ExoPlayer.isNotReady() : Boolean = playbackState != Player.STATE_READY
