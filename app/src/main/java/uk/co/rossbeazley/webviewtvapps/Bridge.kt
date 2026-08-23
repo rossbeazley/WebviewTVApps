@@ -2,6 +2,7 @@ package uk.co.rossbeazley.webviewtvapps
 
 import android.app.Activity
 import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import android.view.SurfaceView
 import android.view.View
@@ -101,10 +102,12 @@ class Bridge(val webview: WebView, val surfaceView: SurfaceView) : Player.Listen
 
     @JavascriptInterface
     fun pause() {
-        handler.post {
-            Log.i(TAG, "pause (hopped to player looper)")
-            videoElementEvent("pause")
+        Log.i(TAG, "pause (looper=${Looper.myLooper()?.thread?.name ?: "null"})")
+        videoElementEvent("pause")
+        if(Looper.myLooper() == exoplayer.applicationLooper) {
             exoplayer.playWhenReady = false
+        } else {
+            handler.post { exoplayer.playWhenReady = false }
         }
     }
 
