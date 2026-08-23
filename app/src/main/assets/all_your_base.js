@@ -1,4 +1,24 @@
 (function() {
+    function jsLog(msg) {
+        try { if (window.exobridge && exobridge.log) exobridge.log(msg); } catch(e) {}
+    }
+
+    window.addEventListener('error', function(e) {
+        jsLog("JSERR " + e.message + " @" + (e.filename || "?") + ":" + e.lineno + ":" + e.colno);
+    });
+    window.addEventListener('unhandledrejection', function(e) {
+        var reason = e && e.reason;
+        jsLog("JSREJ " + ((reason && (reason.stack || reason.message)) || reason));
+    });
+
+    ["error","warn"].forEach(function(level) {
+        var orig = console[level];
+        console[level] = function() {
+            jsLog("console." + level + ": " + Array.prototype.map.call(arguments, String).join(" "));
+            if (orig) orig.apply(console, arguments);
+        };
+    });
+
     function ownIt(e) {
         const elementPrototype = e.__proto__;
         if(elementPrototype.modded) {
