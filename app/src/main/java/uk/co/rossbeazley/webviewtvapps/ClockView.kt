@@ -14,7 +14,7 @@ class ClockView(context: Context) : FrameLayout(context) {
     private val resources = context.resources
 
     private val textView = TextView(context).apply {
-        visibility = View.GONE
+        visibility = GONE
         setTextColor(ContextCompat.getColor(context, R.color.clock_phosphor_green))
         setTypeface(Typeface.MONOSPACE, Typeface.BOLD)
         setTextSize(TypedValue.COMPLEX_UNIT_PX, resources.getDimension(R.dimen.clock_text_size))
@@ -22,7 +22,7 @@ class ClockView(context: Context) : FrameLayout(context) {
         setShadowLayer(glow, 0f, 0f,
                 ContextCompat.getColor(context, R.color.clock_phosphor_green))
         val breathingRoom = (glow * 2).toInt()
-        setPadding(breathingRoom, breathingRoom, breathingRoom, breathingRoom)
+        setPadding(breathingRoom, glow.toInt(), breathingRoom, breathingRoom)
     }
 
     init {
@@ -36,12 +36,22 @@ class ClockView(context: Context) : FrameLayout(context) {
     }
 
     fun show(wallClockText: String) {
-        textView.text = wallClockText
-        textView.visibility = View.VISIBLE
+        if(textView.visibility!=VISIBLE) {
+            logI("clock show $wallClockText")
+            textView.text = wallClockText
+            textView.visibility = VISIBLE
+        } else {
+            if(textView.text.toString() != wallClockText) {
+                textView.text = wallClockText
+            }
+        }
     }
 
     fun hide() {
-        textView.text = ""
-        textView.visibility = View.GONE
+        if(textView.visibility!=GONE) {
+            logI("clock hide")
+            textView.text = ""
+            textView.visibility = GONE
+        }
     }
 }

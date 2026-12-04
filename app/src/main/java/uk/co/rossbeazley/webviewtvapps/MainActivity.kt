@@ -7,12 +7,14 @@ import android.graphics.Bitmap.Config.*
 import android.graphics.Bitmap.createBitmap
 import android.graphics.Color
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.KeyEvent
 import android.view.SurfaceView
-import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.webkit.*
+import kotlin.time.Duration.Companion.minutes
 
 open class MainActivity : Activity() {
 
@@ -22,17 +24,20 @@ open class MainActivity : Activity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        installLogging()
+        logI("onCreate intent=${intent?.data ?: intent?.action} mainLooper=${Looper.myLooper()?.thread?.name}")
         val i = intent
         webview = WebView(this).apply {
             settings.apply {
                 userAgentString = "smarttv_AFTS_Build_565189620_Chromium_34.0.1847.114"
+                tag = 10
                 javaScriptEnabled = true
                 domStorageEnabled = true
                 mediaPlaybackRequiresUserGesture = false
                 webViewClient = SecuregateWebClient()
 
                 webChromeClient = object : WebChromeClient() {
-                    override fun onCloseWindow(window: WebView?) = this@MainActivity.finish()
+                    override fun onCloseWindow(window: WebView?) = this@MainActivity.finishAffinity()
 
                     override fun getDefaultVideoPoster(): Bitmap = createBitmap(100, 100, ARGB_8888)
                         .apply { eraseColor(Color.TRANSPARENT) }
@@ -51,17 +56,39 @@ open class MainActivity : Activity() {
         ClockView(this)
                 .also { addContentView(it, LayoutParams(MATCH_PARENT, MATCH_PARENT)) }
                 .also { BehindLiveClockPresenter(bridge, it) }
+        logI("onCreate views added: surfaceView+webview+clockView")
     }
 
     override fun onPause() {
+        logI("onPause")
         super.onPause()
         webview.onPause()
         if (::bridge.isInitialized) bridge.pause()
     }
 
+    private val h : Handler by lazy { Handler(Looper.getMainLooper()) }
+    private var callbackToken: Long = 0
+    override fun onStop() {
+        logI("onStop")
+        val token = System.currentTimeMillis()
+        callbackToken = token
+        super.onStop()
+        h.postDelayed({ if(callbackToken==token) finishAffinity() },5.minutes.inWholeMilliseconds)
+    }
+
     override fun onResume() {
+        logI("onResume")
+        callbackToken = System.currentTimeMillis()
         super.onResume()
         webview.onResume()
+    }
+
+    override fun onDestroy() {
+        logI("onDestroy")
+        callbackToken = System.currentTimeMillis()
+        super.onDestroy()
+        if (::bridge.isInitialized) bridge.closeApp()
+        webview.destroy()
     }
 
     fun bbcOneNorthWestLaunchUrl(): String =
@@ -70,23 +97,23 @@ open class MainActivity : Activity() {
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val keyEvent = when (event.keyCode) {
-            KeyEvent.KEYCODE_BACK -> convertToNavigateBack(event)
+            KeyEvent.KEYCODE_BACK -> event.convertToNavigateBack()
             else -> event
         }
         return webview.dispatchKeyEvent(keyEvent)
     }
 
     @SuppressLint("InlinedApi")
-    private fun convertToNavigateBack(event: KeyEvent): KeyEvent = KeyEvent(
-        event.downTime,
-        event.eventTime,
-        event.action,
+    private fun KeyEvent.convertToNavigateBack(): KeyEvent = KeyEvent(
+        downTime,
+        eventTime,
+        action,
         KeyEvent.KEYCODE_NAVIGATE_PREVIOUS,
-        event.repeatCount,
-        event.metaState,
-        event.deviceId,
-        event.scanCode,
-        event.flags,
-        event.source
+        repeatCount,
+        metaState,
+        deviceId,
+        scanCode,
+        flags,
+        source
     )
 }

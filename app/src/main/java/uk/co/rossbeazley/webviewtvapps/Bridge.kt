@@ -3,7 +3,7 @@ package uk.co.rossbeazley.webviewtvapps
 import android.app.Activity
 import android.os.Handler
 import android.os.Looper
-import android.util.Log
+import android.os.SystemClock
 import android.view.SurfaceView
 import android.view.View
 import android.webkit.JavascriptInterface
@@ -27,23 +27,35 @@ import java.util.TimeZone
 
 class Bridge(val webview: WebView, val surfaceView: SurfaceView) : Player.Listener, ClockStateSource {
 
-
+    init {
+        webview.addJavascriptInterface(this, "exobridge")
+    }
     private val handler : Handler by lazy {
         Handler(exoplayer.applicationLooper)
     }
 
+    private var exoinit = false;
     private val exoplayer : ExoPlayer by lazy {
-        SimpleExoPlayer.Builder(webview.context).build()
+        exoinit = true;
+        logI("building ExoPlayer on looper=${Looper.myLooper()?.thread?.name ?: "null"} " +
+                "isMain=${Looper.myLooper() == Looper.getMainLooper()}")
+        SimpleExoPlayer.Builder(webview.context)
+            .build()
+            .also {
+                it.addListener(this)
+                if (doLogging) it.addAnalyticsListener(analyticsListener)
+                logI("ExoPlayer ready applicationLooper=${it.applicationLooper.thread.name} " +
+                        "playbackLooper=${it.playbackLooper.thread.name}")
+            }
     }
 
-    init {
-        webview.addJavascriptInterface(this, "exobridge")
 
-    }
+    private val analyticsListener by lazy { DiagnosticsAnalyticsListener() }
 
     private var src: String = ""
     @JavascriptInterface
     fun setSrc(src: String) {
+        logI("setSrc: $src")
         this.src = src
     }
 
@@ -55,13 +67,13 @@ class Bridge(val webview: WebView, val surfaceView: SurfaceView) : Player.Listen
     @JavascriptInterface
     fun load() {
         if(src.isEmpty()) return
-        Log.i(TAG, "load: $src")
+        logI("load: $src")
         isEnded = false
         mediaError = null
         loadWindowStartMs = C.TIME_UNSET
         videoElementEvent("loadstart")
         prepareExoplayerWith(src)
-        maybeSendTimeUpdates()
+        maybeSendTimeUpdates(src)
     }
 
     private fun prepareExoplayerWith(src: String) {
@@ -73,7 +85,6 @@ class Bridge(val webview: WebView, val surfaceView: SurfaceView) : Player.Listen
         val videoSource = mediaSourceFactory.createMediaSource(MediaItem.Builder().setUri(src).build())
         exoplayer.prepare(videoSource)
 
-        exoplayer.addListener(this)
         surfaceView.post {
             surfaceView.visibility = View.VISIBLE
             handler.post {
@@ -95,14 +106,15 @@ class Bridge(val webview: WebView, val surfaceView: SurfaceView) : Player.Listen
 
     @JavascriptInterface
     fun play() {
-        Log.i(TAG, "play")
+        logI("play")
         videoElementEvent("play")
         exoplayer.playWhenReady = true
     }
 
     @JavascriptInterface
     fun pause() {
-        Log.i(TAG, "pause (looper=${Looper.myLooper()?.thread?.name ?: "null"})")
+        logI("pause (looper=${Looper.myLooper()?.thread?.name ?: "null"})")
+        if(!exoinit) return
         videoElementEvent("pause")
         if(Looper.myLooper() == exoplayer.applicationLooper) {
             exoplayer.playWhenReady = false
@@ -119,7 +131,7 @@ class Bridge(val webview: WebView, val surfaceView: SurfaceView) : Player.Listen
         timeline.getWindow(0, timelineWindow)
         if(loadWindowStartMs == C.TIME_UNSET && timelineWindow.windowStartTimeMs != C.TIME_UNSET) {
             loadWindowStartMs = timelineWindow.windowStartTimeMs
-            Log.i(TAG, "onTimelineChanged: windowStart=${timelineWindow.windowStartTimeMs} duration=${timelineWindow.durationMs} reason=$reason")
+            logI("onTimelineChanged: windowStart=${timelineWindow.windowStartTimeMs} duration=${timelineWindow.durationMs} reason=$reason")
         }
     }
 
@@ -145,24 +157,38 @@ class Bridge(val webview: WebView, val surfaceView: SurfaceView) : Player.Listen
     @JavascriptInterface
     fun getCurrentTime() = (exoplayer.currentPosition + windowSlideMs()).millisToSecondsFloat()
 
-    fun maybeSendTimeUpdates() {
+    fun maybeSendTimeUpdates(forSrc: String) {
         try {
             val event = computeClockEvent()
             if(event.behindLiveEdge != lastLoggedBehindEdge) {
-                Log.i(TAG, "clockEvent transition: $event")
+                logI("clockEvent transition: $event")
                 lastLoggedBehindEdge = event.behindLiveEdge
             }
             _clockState.value = event
             when (exoplayer.playbackState) {
                 Player.STATE_READY -> videoElementEvent("timeupdate")
             }
+            if (doLogging) {
+                val now = SystemClock.elapsedRealtime()
+                if (now - lastDiagLogMs >= DIAG_LOG_INTERVAL_MS) {
+                    lastDiagLogMs = now
+                    val duration = exoplayer.duration
+                    val behindLive = if (duration == C.TIME_UNSET) "?" else (duration - exoplayer.currentPosition).toString()
+                    logI("tick state=${stateName(exoplayer.playbackState)} play=${exoplayer.playWhenReady} " +
+                            "pos=${exoplayer.currentPosition} dur=$duration bufPos=${exoplayer.bufferedPosition} " +
+                            "slide=${windowSlideMs()} seekable=${getSeekable()} behindLive=$behindLive")
+                }
+            }
         } catch (t: Throwable) {
-            Log.e(TAG, "tick threw", t)
+            logE("tick threw", t)
         }
-        when { src.isNotEmpty() -> handler.postDelayed( ::maybeSendTimeUpdates, 120) }
+        if (src == forSrc) {
+            handler.postDelayed( {maybeSendTimeUpdates(forSrc) }, 240)
+        }
     }
 
     private var lastLoggedBehindEdge: Boolean = false
+    private var lastDiagLogMs: Long = 0L
 
     private val _clockState = MutableStateFlow(ClockEvent(false))
     override val clockState: StateFlow<ClockEvent> get() = _clockState
@@ -185,7 +211,7 @@ class Bridge(val webview: WebView, val surfaceView: SurfaceView) : Player.Listen
 
     @JavascriptInterface
     fun setCurrentTime(seconds : Float) {
-        Log.i(TAG, "setCurrentTime: $seconds (slide=${windowSlideMs()}ms)")
+        logI("setCurrentTime: $seconds (slide=${windowSlideMs()}ms)")
         videoElementEvent("seeking")
         isSeeking=true
         val millis = (seconds * 1000.0f - windowSlideMs()).coerceAtLeast(0f)
@@ -216,7 +242,10 @@ class Bridge(val webview: WebView, val surfaceView: SurfaceView) : Player.Listen
     }
 
     @JavascriptInterface
-    fun tearDownExoplayer() {
+    fun  tearDownExoplayer() {
+        logI("tearDownExoplayer (looper=${Looper.myLooper()?.thread?.name ?: "null"})")
+        if(!exoinit) return
+        this.src = ""
         exoplayer.stop()
         handler.post {
             exoplayer.setVideoSurfaceView(null)
@@ -225,13 +254,12 @@ class Bridge(val webview: WebView, val surfaceView: SurfaceView) : Player.Listen
             }
 
         }
-        this.src = ""
         loadWindowStartMs = C.TIME_UNSET
     }
 
     @Deprecated("Deprecated in Java")
     override fun onPlayerStateChanged(playWhenReady: Boolean, playbackState: Int) {
-        Log.i(TAG, "onPlayerStateChanged playWhenReady=$playWhenReady state=$playbackState")
+        logI("onPlayerStateChanged playWhenReady=$playWhenReady state=${stateName(playbackState)}")
         when (playbackState) {
             Player.STATE_READY -> if(playWhenReady) { videoElementEvent("playing")  }
                                     else { videoElementEvent( "canplay", "durationchange") }
@@ -252,14 +280,14 @@ class Bridge(val webview: WebView, val surfaceView: SurfaceView) : Player.Listen
     fun getMediaError() = mediaError
 
     override fun onPlayerError(error: PlaybackException) {
-        Log.e(TAG, "onPlayerError code=${error.errorCode} name=${error.errorCodeName} msg=${error.message}", error)
+        logE("onPlayerError code=${error.errorCode} name=${error.errorCodeName} msg=${error.message}", error)
         videoElementEvent("error")
         mediaError = "{ \"code\":0, \"message\":\"${error.message}\"}"
     }
 
     @JavascriptInterface
     fun log(message: String?) {
-        Log.i(TAG, "JS: ${message ?: "null"}")
+        logI("JS: ${message ?: "null"}")
     }
 
     private fun videoElementEvent(vararg evt: String) {
@@ -273,10 +301,10 @@ class Bridge(val webview: WebView, val surfaceView: SurfaceView) : Player.Listen
 
     companion object {
         const val BEHIND_LIVE_THRESHOLD_MS = 60_000L
-        const val TAG = "exobridge"
+        const val DIAG_LOG_INTERVAL_MS = 2_000L
         val CLOCK_WINDOW_TIMEZONE = TimeZone.getTimeZone("Europe/London")
         const val CLOCK_WINDOW_START_MINUTES = 5 * 60
-        const val CLOCK_WINDOW_END_MINUTES = 10 * 60 + 30
+        const val CLOCK_WINDOW_END_MINUTES = 11 * 60 + 30
     }
 }
 
